@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>ENTRENAMIENTO CNC HAAS DM3 - COMPLETO</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        /* TODO EL TEXTO EN MAYÚSCULAS */
+        * { text-transform: uppercase; }
+        
+        body { font-family: 'Segoe UI', Arial, sans-serif; background: #2c3e50; color: white; text-align: center; padding: 20px; }
+        .container { background: #ecf0f1; color: #333; max-width: 800px; margin: auto; padding: 20px; border-radius: 15px; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        .menu-btn { background: #d32f2f; color: white; padding: 15px; margin: 10px; border: none; border-radius: 8px; cursor: pointer; width: 85%; font-weight: bold; font-size: 1.1em; transition: 0.3s; }
+        .menu-btn:hover { background: #b71c1c; }
+        .option-btn { display: block; width: 100%; padding: 15px; margin: 10px 0; border: 2px solid #bdc3c7; border-radius: 8px; cursor: pointer; background: white; font-size: 1.1em; transition: 0.2s; }
+        .option-btn:hover { background: #f8f9fa; }
+        .correct { background: #2ecc71 !important; color: white; border-color: #27ae60 !important; }
+        .incorrect { background: #e74c3c !important; color: white; border-color: #c0392b !important; }
+        .img-container { width: 100%; min-height: 180px; margin: 20px 0; background: #dfe6e9; border-radius: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+        .img-panel { max-width: 100%; height: auto; border: 2px solid #2c3e50; }
+        .hidden { display: none; }
+        .stats { background: #dfe6e9; padding: 15px; border-radius: 8px; margin-bottom: 20px; display: flex; justify-content: space-around; font-weight: bold; font-size: 1.1em; }
+        .stars { color: #f1c40f; font-size: 1.8em; }
+        input[type="text"] { padding: 12px; width: 70%; border-radius: 5px; border: 1px solid #ccc; font-size: 1em; text-transform: uppercase; }
+        .finish-screen { padding: 20px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="setup">
+        <h1 style="color:#d32f2f">CAPACITACIÓN CNC HAAS</h1>
+        <div id="login-form">
+            <input type="text" id="username" placeholder="NOMBRE DEL OPERADOR">
+            <button class="menu-btn" onclick="login()">INGRESAR</button>
+        </div>
+        
+        <div id="main-menu" class="hidden">
+            <h3 id="welcome-msg"></h3>
+            <button class="menu-btn" onclick="startQuiz(1)">1. TECLAS DEL TABLERO</button>
+            <button class="menu-btn" onclick="startQuiz(2)">2. CÓDIGOS M</button>
+            <button class="menu-btn" onclick="startQuiz(3)">3. CÓDIGOS G / F / S</button>
+            <button class="menu-btn" onclick="startQuiz(4)">4. PREGUNTAS TÉCNICAS</button>
+            <button class="menu-btn" onclick="startQuiz(5)">5. SEGURIDAD Y MANTENIMIENTO</button>
+            <button class="menu-btn" onclick="showSubMenu()">6. UBICACIÓN DE PUNTOS</button>
+        </div>
+
+        <div id="sub-menu-puntos" class="hidden">
+            <h3 style="color:#2c3e50">SELECCIONA FIGURA</h3>
+            <button class="menu-btn" style="background:#8e44ad" onclick="startQuiz(6)">OPCIÓN 1: CASA</button>
+            <button class="menu-btn" style="background:#8e44ad" onclick="startQuiz(7)">OPCIÓN 2: ESTRELLA</button>
+            <button class="menu-btn" style="background:#34495e" onclick="backToMenu()">VOLVER</button>
+        </div>
+    </div>
+
+    <div id="quiz" class="hidden">
+        <div class="stats">
+            <span id="user-display"></span>
+            <span id="score-display">PUNTOS: 0</span>
+            <div id="stars-display" class="stars"></div>
+        </div>
+        <div class="img-container" id="image-box-container">
+            <img id="q-image" src="" alt="REFERENCIA VISUAL" class="img-panel">
+        </div>
+        <h2 id="question-text"></h2>
+        <div id="options"></div>
+        <button id="next-btn" class="menu-btn hidden" onclick="nextQuestion()">SIGUIENTE PREGUNTA</button>
+    </div>
+
+    <div id="finish-area" class="hidden finish-screen">
+        <h2 style="color: #2c3e50;">¡SECCIÓN COMPLETADA!</h2>
+        <div id="result-summary" style="font-size: 1.2em; margin-bottom: 20px; font-weight: bold;"></div>
+        <button class="menu-btn" style="background:#2980b9;" onclick="downloadPDF()">DESCARGAR RESULTADO PDF</button>
+        <button class="menu-btn" style="background:#34495e;" onclick="backToMenu()">VOLVER AL MENÚ</button>
+    </div>
+</div>
+
+<script>
+    const data = [
+        // SECCIÓN 1: TECLAS
+        { s: 1, q: "¿FUNCIÓN DE LA TECLA EDIT?", a: "EDITAR PROGRAMA", o: ["EDITAR PROGRAMA", "CORRER PROGRAMA", "BORRAR MEMORIA"], img: "EDIT.png" },
+        { s: 1, q: "¿FUNCIÓN DE LA TECLA MEMORY?", a: "MODO PARA EJECUTAR EL PROGRAMA QUE ESTÁ EN LA MEMORIA.", o: ["MODO PARA EJECUTAR EL PROGRAMA QUE ESTÁ EN LA MEMORIA.", "BORRAR PROGRAMA", "MOVIMIENTO MANUAL"], img: "MEM.png" },
+        { s: 1, q: "¿PARA QUÉ SIRVE MDI?", a: "HACER PROGRAMAS CORTOS", o: ["HACER PROGRAMAS CORTOS", "CAMBIO DE HERRAMIENTA", "VER ALARMAS"], img: "MDI.png" },
+        { s: 1, q: "¿FUNCIÓN DE HANDLE JOG?", a: "ACTIVAR MOVIMIENTO MANUAL DE LA MAQUINA", o: ["ACTIVAR MOVIMIENTO MANUAL DE LA MAQUINA", "ENCENDER HUSILLO", "PARO DE EMERGENCIA"], img: "HANDLE%20JOG.png" },
+        { s: 1, q: "¿PARA QUÉ SIRVE LOS OFFSETS?", a: "PARA LOS ORIGENES Y PARA ALTURAS DE HERRAMIENTAS", o: ["PARA LOS ORIGENES Y PARA ALTURAS DE HERRAMIENTAS", "PARA EDITAR CÓDIGO", "PARA VER GRÁFICOS"], img: "OFFSETS.png" },
+        { s: 1, q: "¿QUÉ SELECCIONAN LAS TECLAS X / Y / Z?", a: "SELECCIONAN EL EJE QUE VAS A MOVER CON LA MANIVELA.", o: ["SELECCIONAN EL EJE QUE VAS A MOVER CON LA MANIVELA.", "VELOCIDAD DE CORTE", "NÚMERO DE HERRAMIENTA"], img: "X%20Y%20Z.png" },
+        { s: 1, q: "¿QUÉ FUNCIÓN TIENEN LAS TECLAS .1 / .01 / .001?", a: "VELOCIDAD DE MOVIMIENTO DE LA MAQUINA CON HANDLE JOG", o: ["VELOCIDAD DE CORTE", "VELOCIDAD DE MOVIMIENTO DE LA MAQUINA CON HANDLE JOG", "RPM DEL HUSILLO"], img: "AVANCE.png" },
+        { s: 1, q: "¿FUNCIÓN DE RAPID 5% / 25% / 50%?", a: "VELOCIDAD DE LA MAQUINA SIN MAQUINAR", o: ["VELOCIDAD DE LA MAQUINA SIN MAQUINAR", "AVANCE DE CORTE", "GIRO DE BROCA"], img: "G00.png" },
+        { s: 1, q: "¿QUÉ CONTROLAN LAS PERILLAS FEED / SPINDLE?", a: "VELOCIDAD DE GIRO DE LA BROCA", o: ["VELOCIDAD DE GIRO DE LA BROCA", "MOVIMIENTO DE EJES", "FLUJO DE SOLUBLE"], img: "FEED%20SPINDLE.png" },
+        { s: 1, q: "¿FUNCIÓN DE LIST PROG?", a: "ABRE EL EXPLORADOR DE ARCHIVOS PARA VER PROGRAMAS EN MEMORIA, USB O DISCO DURO.", o: ["BORRA PROGRAMAS", "ABRE EL EXPLORADOR DE ARCHIVOS PARA VER PROGRAMAS EN MEMORIA, USB O DISCO DURO.", "SIMULA EL CÓDIGO"], img: "LIST%20PROG.png" },
+        { s: 1, q: "¿PARA QUÉ SIRVE GRAPHICS?", a: "SIMULACION DE PROGRAMA SIN MAQUINAR", o: ["CORTE REAL", "SIMULACION DE PROGRAMA SIN MAQUINAR", "EDICIÓN DE TEXTO"], img: "GRAPHICS.png" },
+        { s: 1, q: "¿FUNCIÓN DE ALTER?", a: "ELIMINA EL CODIGO SELECCIONADO Y CARGA EL CODIGO NUEVO EN EL PROGRAMA", o: ["BORRA TODO", "ELIMINA EL CODIGO SELECCIONADO Y CARGA EL CODIGO NUEVO EN EL PROGRAMA", "INSERTA ESPACIO"], img: "ALTER.png" },
+        { s: 1, q: "¿FUNCIÓN DE INSERT?", a: "AGREGA EL CODIGO ESCRITO EN EL PROGRAMA", o: ["AGREGA EL CODIGO ESCRITO EN EL PROGRAMA", "BORRA CÓDIGO", "CAMBIA MODO"], img: "INSERT.png" },
+        { s: 1, q: "¿FUNCIÓN DE UNDO?", a: "CUANDO UNO ELIMINA UN CODIGO Y NO RECUERDA CUAL ERA Y LO NESESITAS LA MAQUINA LO HACE DE NUEVO", o: ["PARO TOTAL", "CUANDO UNO ELIMINA UN CODIGO Y NO RECUERDA CUAL ERA Y LO NESESITAS LA MAQUINA LO HACE DE NUEVO", "REGRESA A HOME"], img: "UNDO.png" },
+
+        // SECCIÓN 2: CÓDIGOS M
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M00?", a: "DETIENE LA MÁQUINA POR COMPLETO (PAUSA DE SEGURIDAD).", o: ["DETIENE LA MÁQUINA POR COMPLETO (PAUSA DE SEGURIDAD).", "CAMBIO HERRAMIENTA", "FIN DE PROGRAMA"], img: "" },
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M03?", a: "HACE QUE GIRE LA BROCA PARA UN SENTIDO", o: ["HACE QUE GIRE LA BROCA PARA UN SENTIDO", "GIRO OPUESTO", "DETIENE HUSILLO"], img: "" },
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M04?", a: "HACE QUE GIRE LA BROCA PARA EL OTRO SENTIDO", o: ["HACE QUE GIRE LA BROCA PARA EL OTRO SENTIDO", "ENCIENDE SOLUBLE", "PARO EMERGENCIA"], img: "" },
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M05?", a: "DETIENE EL GIRO DE LA HERRAMIENTA.", o: ["DETIENE EL GIRO DE LA HERRAMIENTA.", "INICIA CICLO", "SUBE EL EJE Z"], img: "" },
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M06?", a: "EJECUTA EL CAMBIO DE HERRAMIENTA (EJ. T1 M06;).", o: ["EJECUTA EL CAMBIO DE HERRAMIENTA (EJ. T1 M06;).", "PRENDE SOLUBLE", "FIN DE CORTE"], img: "" },
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M08?", a: "ENCIENDE SOLUBLE", o: ["ENCIENDE SOLUBLE", "APAGA SOLUBLE", "ABRE PUERTA"], img: "" },
+        { s: 2, q: "¿QUÉ HACE EL CÓDIGO M09?", a: "APAGA SOLUBLE", o: ["APAGA SOLUBLE", "ENCIENDE AIRE", "FIN DE PROGRAMA"], img: "" },
+
+        // SECCIÓN 3: CÓDIGOS G
+        { s: 3, q: "¿QUÉ HACE EL CÓDIGO G00?", a: "MOVIMIENTO A MÁXIMA VELOCIDAD DE LA MÁQUINA (SIN CORTE).", o: ["CORTE RECTO", "MOVIMIENTO A MÁXIMA VELOCIDAD DE LA MÁQUINA (SIN CORTE).", "ARCO HORARIO"], img: "" },
+        { s: 3, q: "¿QUÉ HACE EL CÓDIGO G01?", a: "CORTE EN LÍNEA RECTA A UNA VELOCIDAD DE AVANCE (F) PROGRAMADA.", o: ["CORTE EN LÍNEA RECTA A UNA VELOCIDAD DE AVANCE (F) PROGRAMADA.", "RÁPIDO", "BARRENADO"], img: "" },
+        { s: 3, q: "¿QUÉ HACE EL CÓDIGO G02?", a: "CORTE EN ARCO SIGUIENDO LAS MANECILLAS DEL RELOJ.", o: ["CORTE EN ARCO SIGUIENDO LAS MANECILLAS DEL RELOJ.", "ARCO ANTIHORARIO", "CORTE RECTO"], img: "" },
+        { s: 3, q: "¿QUÉ HACE EL CÓDIGO G03?", a: "CORTE EN ARCO EN SENTIDO CONTRARIO A LAS MANECILLAS.", o: ["CORTE EN ARCO EN SENTIDO CONTRARIO A LAS MANECILLAS.", "ARCO HORARIO", "ROSCADO"], img: "" },
+        { s: 3, q: "¿PARA QUÉ SIRVEN G54 A G59?", a: "ORIGENES O CEROS DE TRABAJO", o: ["ORIGENES O CEROS DE TRABAJO", "COMPENSACIÓN DE RADIO", "CICLOS DE ROSCADO"], img: "" },
+        { s: 3, q: "¿QUÉ CONTROLA LA LETRA F?", a: "VELOCIDAD DE AVANNCE DE CORTE", o: ["VELOCIDAD DE AVANNCE DE CORTE", "RPM", "HERRAMIENTA"], img: "" },
+        { s: 3, q: "¿QUÉ CONTROLA LA LETRA S?", a: "VELOCIDAD DE GIRO DE LA HERRAMIENTA", o: ["VELOCIDAD DE GIRO DE LA HERRAMIENTA", "AVANCE", "POSICIÓN X"], img: "" },
+
+        // SECCIÓN 4: PREGUNTAS TÉCNICAS
+        { s: 4, q: "¿QUÉ SON LAS RPM?", a: "REVOLUCIONES POR MINUTO (VELOCIDAD DE GIRO)", o: ["REVOLUCIONES POR MINUTO (VELOCIDAD DE GIRO)", "RAPIDEZ DE LA MESA", "RADIO DE POSICIÓN"], img: "" },
+        { s: 4, q: "¿QUÉ ES EL AVANCE DE CORTE (F)?", a: "VELOCIDAD A LA QUE LA HERRAMIENTA SE DESPLAZA CORTANDO", o: ["VELOCIDAD A LA QUE LA HERRAMIENTA SE DESPLAZA CORTANDO", "FUERZA DEL HUSILLO", "FRECUENCIA DE GIRO"], img: "" },
+        { s: 4, q: "¿QUÉ ES LA MESA DE TRABAJO?", a: "ZONA DONDE SE SUJETAN PIEZAS Y ACCESORIOS", o: ["ZONA DONDE SE SUJETAN PIEZAS Y ACCESORIOS", "ÁREA DE CONTROL DE BOTONES", "COMPARTIMENTO DE HERRAMIENTAS"], img: "" },
+        { s: 4, q: "¿QUÉ ES BARRENADO POR PICOTEO?", a: "PERFORAR POR ETAPAS PARA ROMPER Y SACAR VIRUTA", o: ["PERFORAR POR ETAPAS PARA ROMPER Y SACAR VIRUTA", "HACER UN HOYO DIRECTO", "LIMPIAR CON AIRE"], img: "" },
+        { s: 4, q: "¿QUÉ ES BARRENADO DIRECTO?", a: "PERFORAR DE UN SOLO MOVIMIENTO HASTA EL FINAL", o: ["PERFORAR DE UN SOLO MOVIMIENTO HASTA EL FINAL", "PERFORAR CON PAUSAS", "MARCAR EL CENTRO SOLAMENTE"], img: "" },
+        { s: 4, q: "¿QUÉ ES EL ORIGEN O CERO DE TRABAJO?", a: "COORDENADA BASE DONDE COMIENZA EL MAQUINADO (G54)", o: ["COORDENADA BASE DONDE COMIENZA EL MAQUINADO (G54)", "EL LÍMITE DE LA MÁQUINA", "LA POSICIÓN DE CAMBIO"], img: "" },
+        { s: 4, q: "¿QUÉ ES LA CALIBRACIÓN DE HERRAMIENTAS?", a: "DARLE A CONOCER A LA MÁQUINA LA LONGITUD DE LA BROCA", o: ["DARLE A CONOCER A LA MÁQUINA LA LONGITUD DE LA BROCA", "LIMPIAR EL PANEL", "CAMBIAR EL SOLUBLE"], img: "" },
+
+        // SECCIÓN 5: SEGURIDAD Y MANTENIMIENTO
+        { s: 5, q: "¿QUÉ PASA AL PRESIONAR EL BOTÓN DE EMERGENCY STOP?", a: "SE CORTAN TODOS LOS MOVIMIENTOS Y SE DETIENE EL HUSILLO INMEDIATAMENTE", o: ["SE CORTAN TODOS LOS MOVIMIENTOS Y SE DETIENE EL HUSILLO INMEDIATAMENTE", "SOLO SE APAGA EL SOLUBLE", "LA MÁQUINA TERMINA EL CORTE Y LUEGO SE DETIENE"], img: "" },
+        { s: 5, q: "¿PARA QUÉ SIRVE LA TECLA SINGLE BLOCK?", a: "PARA EJECUTAR EL PROGRAMA LÍNEA POR LÍNEA Y VERIFICAR ERRORES", o: ["PARA EJECUTAR EL PROGRAMA LÍNEA POR LÍNEA Y VERIFICAR ERRORES", "PARA AUMENTAR LA VELOCIDAD DE CORTE", "PARA BORRAR EL PROGRAMA"], img: "" },
+        { s: 5, q: "¿QUÉ SE DEBE REVISAR EN EL MANÓMETRO DE AIRE ANTES DE EMPEZAR?", a: "QUE LA PRESIÓN ESTÉ EN EL RANGO CORRECTO (APROX. 85 PSI)", o: ["QUE LA PRESIÓN ESTÉ EN EL RANGO CORRECTO (APROX. 85 PSI)", "QUE NO TENGA AIRE", "QUE EL ACEITE ESTÉ CALIENTE"], img: "" },
+        { s: 5, q: "¿DÓNDE SE REVISA EL NIVEL DEL SOLUBLE (COOLANT)?", a: "EN EL TANQUE POSTERIOR O EN EL INDICADOR DEL PANEL", o: ["EN EL TANQUE POSTERIOR O EN EL INDICADOR DEL PANEL", "DENTRO DEL HUSILLO", "EN LA MANIVELA"], img: "" },
+        { s: 5, q: "¿QUÉ ES EL TOOL OFFSET MEASURE?", a: "FUNCIÓN PARA REGISTRAR LA LONGITUD DE LA HERRAMIENTA AUTOMÁTICAMENTE", o: ["FUNCIÓN PARA REGISTRAR LA LONGITUD DE LA HERRAMIENTA AUTOMÁTICAMENTE", "PARA LIMPIAR LA HERRAMIENTA", "PARA CAMBIAR EL NOMBRE DEL PROGRAMA"], img: "" },
+
+        // SECCIÓN 6: UBICACIÓN DE PUNTOS (CASA)
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO A?", a: "X: 0 , Y: 5", o: ["X: 0 , Y: 5", "X: 5 , Y: 0", "X: 0 , Y: 0"], img: "CASA.png" },
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO B?", a: "X: -5 , Y: 2", o: ["X: -5 , Y: 2", "X: 5 , Y: 2", "X: -5 , Y: -2"], img: "CASA.png" },
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO C?", a: "X: 5 , Y: 2", o: ["X: 5 , Y: 2", "X: -5 , Y: 2", "X: 5 , Y: 5"], img: "CASA.png" },
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO D?", a: "X: -5 , Y: -4", o: ["X: -5 , Y: -4", "X: -5 , Y: 4", "X: 5 , Y: -4"], img: "CASA.png" },
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO E?", a: "X: 5 , Y: -4", o: ["X: 5 , Y: -4", "X: -5 , Y: -4", "X: 5 , Y: 4"], img: "CASA.png" },
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO F?", a: "X: -1 , Y: -1", o: ["X: -1 , Y: -1", "X: 1 , Y: -1", "X: -1 , Y: 1"], img: "CASA.png" },
+        { s: 6, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO G?", a: "X: 1 , Y: -1", o: ["X: 1 , Y: -1", "X: -1 , Y: -1", "X: 1 , Y: 1"], img: "CASA.png" },
+
+        // SECCIÓN 7: UBICACIÓN DE PUNTOS (ESTRELLA)
+        { s: 7, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO A?", a: "X: 0 , Y: 5", o: ["X: 0 , Y: 5", "X: 0 , Y: -2", "X: 5 , Y: 2"], img: "ESTRELLA.png" },
+        { s: 7, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO B?", a: "X: -5 , Y: 2", o: ["X: -5 , Y: 2", "X: -1 , Y: 2", "X: -5 , Y: -2"], img: "ESTRELLA.png" },
+        { s: 7, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO C?", a: "X: 5 , Y: 2", o: ["X: 5 , Y: 2", "X: 1 , Y: 2", "X: 5 , Y: -2"], img: "ESTRELLA.png" },
+        { s: 7, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO D?", a: "X: -3 , Y: -4", o: ["X: -3 , Y: -4", "X: -2 , Y: -4", "X: -3 , Y: 0"], img: "ESTRELLA.png" },
+        { s: 7, q: "¿CUÁLES SON LAS COORDENADAS DEL PUNTO E?", a: "X: 3 , Y: -4", o: ["X: 3 , Y: -4", "X: 2 , Y: -4", "X: 3 , Y: 0"], img: "ESTRELLA.png" }
+    ];
+
+    let currentSection = [];
+    let qIndex = 0;
+    let activeSectionId = 0;
+    let sectionHits = 0;
+    let missedQuestions = [];
+    let userStats = { name: "", score: 0 };
+
+    function login() {
+        const name = document.getElementById('username').value.trim();
+        if(!name) return alert("INGRESE SU NOMBRE.");
+        userStats.name = name;
+        document.getElementById('login-form').classList.add('hidden');
+        document.getElementById('welcome-msg').innerText = "OPERADOR: " + name;
+        document.getElementById('main-menu').classList.remove('hidden');
+        updateHeader();
+    }
+
+    function showSubMenu() {
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('sub-menu-puntos').classList.remove('hidden');
+    }
+
+    function startQuiz(sectionId) {
+        activeSectionId = sectionId;
+        currentSection = data.filter(item => item.s === sectionId);
+        qIndex = 0;
+        sectionHits = 0;
+        missedQuestions = [];
+        document.getElementById('main-menu').classList.add('hidden');
+        document.getElementById('sub-menu-puntos').classList.add('hidden');
+        document.getElementById('quiz').classList.remove('hidden');
+        document.getElementById('finish-area').classList.add('hidden');
+        showQuestion();
+    }
+
+    function showQuestion() {
+        if(qIndex >= currentSection.length) {
+            showFinishScreen();
+            return;
+        }
+        const q = currentSection[qIndex];
+        document.getElementById('question-text').innerText = q.q;
+        
+        const imgElement = document.getElementById('q-image');
+        const imgBox = document.getElementById('image-box-container');
+
+        if(!q.img) {
+            imgBox.style.display = 'none';
+        } else {
+            imgBox.style.display = 'flex';
+            imgElement.src = q.img;
+        }
+
+        const optDiv = document.getElementById('options');
+        optDiv.innerHTML = "";
+        document.getElementById('next-btn').classList.add('hidden');
+        
+        q.o.sort(() => Math.random() - 0.5).forEach(opt => {
+            const b = document.createElement('button');
+            b.className = "option-btn";
+            b.innerText = opt;
+            b.onclick = () => check(b, opt, q.a, q.q);
+            optDiv.appendChild(b);
+        });
+    }
+
+    function check(btn, sel, cor, questionText) {
+        const buttons = document.querySelectorAll('.option-btn');
+        buttons.forEach(b => b.disabled = true);
+        if(sel === cor) {
+            btn.classList.add('correct');
+            userStats.score += 10;
+            sectionHits++;
+        } else {
+            btn.classList.add('incorrect');
+            buttons.forEach(b => { if(b.innerText === cor) b.classList.add('correct'); });
+            userStats.score = Math.max(0, userStats.score - 5);
+            missedQuestions.push({ q: questionText, correct: cor, user: sel });
+        }
+        updateHeader();
+        document.getElementById('next-btn').classList.remove('hidden');
+    }
+
+    function nextQuestion() { qIndex++; showQuestion(); }
+
+    function showFinishScreen() {
+        document.getElementById('quiz').classList.add('hidden');
+        document.getElementById('finish-area').classList.remove('hidden');
+        const sectionNames = ["", "TECLAS DEL TABLERO", "CÓDIGOS M", "CÓDIGOS G / F / S", "PREGUNTAS TÉCNICAS", "SEGURIDAD Y MANTENIMIENTO", "PUNTOS: CASA", "PUNTOS: ESTRELLA"];
+        document.getElementById('result-summary').innerText = 
+            "SECCIÓN: " + sectionNames[activeSectionId] + "\n" +
+            "ACIERTOS: " + sectionHits + " DE " + currentSection.length;
+    }
+
+    function backToMenu() {
+        document.getElementById('finish-area').classList.add('hidden');
+        document.getElementById('quiz').classList.add('hidden');
+        document.getElementById('sub-menu-puntos').classList.add('hidden');
+        document.getElementById('main-menu').classList.remove('hidden');
+    }
+
+    function updateHeader() {
+        document.getElementById('user-display').innerText = "OP: " + userStats.name;
+        document.getElementById('score-display').innerText = "PUNTOS: " + userStats.score;
+        let s = "";
+        if(userStats.score > 100) s = "⭐";
+        if(userStats.score > 250) s = "⭐⭐";
+        if(userStats.score > 400) s = "⭐⭐⭐";
+        document.getElementById('stars-display').innerText = s;
+    }
+
+    function downloadPDF() {
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF();
+        const now = new Date();
+        const sectionNames = ["", "TECLAS DEL TABLERO", "CÓDIGOS M", "CÓDIGOS G / F / S", "PREGUNTAS TÉCNICAS", "SEGURIDAD Y MANTENIMIENTO", "UBICACIÓN PUNTOS CASA", "UBICACIÓN PUNTOS ESTRELLA"];
+        
+        doc.setFontSize(18);
+        doc.text("RESULTADOS DE CAPACITACIÓN CNC", 20, 20);
+        
+        doc.setFontSize(10);
+        doc.text("FECHA: " + now.toLocaleString(), 20, 30);
+        doc.text("NOMBRE DEL OPERADOR: " + userStats.name, 20, 37);
+        doc.text("SECCIÓN EVALUADA: " + sectionNames[activeSectionId], 20, 44);
+        doc.line(20, 48, 190, 48);
+
+        doc.setFontSize(12);
+        doc.text("ACIERTOS: " + sectionHits + " DE " + currentSection.length, 20, 58);
+        const calif = ((sectionHits / currentSection.length) * 10).toFixed(1);
+        doc.text("CALIFICACIÓN: " + calif + " / 10", 20, 66);
+
+        if(missedQuestions.length > 0) {
+            doc.setTextColor(200, 0, 0);
+            doc.text("PREGUNTAS A REFORZAR:", 20, 80);
+            doc.setTextColor(0, 0, 0);
+            doc.setFontSize(9);
+            let yPos = 90;
+            missedQuestions.forEach((item, index) => {
+                if(yPos > 270) { doc.addPage(); yPos = 20; }
+                doc.text((index + 1) + ". " + item.q, 25, yPos);
+                yPos += 5;
+                doc.setFont("helvetica", "bold");
+                doc.text("RESPUESTA CORRECTA: " + item.correct, 30, yPos);
+                doc.setFont("helvetica", "normal");
+                yPos += 8;
+            });
+        } else {
+            doc.setTextColor(0, 150, 0);
+            doc.text("¡EXCELENTE! NO HUBO FALLOS EN ESTA SECCIÓN.", 20, 80);
+        }
+
+        doc.save("CNC_REFORZAMIENTO_" + userStats.name + ".pdf");
+    }
+</script>
+</body>
+</html>
